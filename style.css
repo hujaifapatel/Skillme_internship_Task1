@@ -525,12 +525,67 @@ input.invalid {
   font-weight: 500;
 }
 
+/* ---------- Week 3: toolbar, search and messages ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.toolbar-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.secondary-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--grey-text);
+}
+
+.secondary-btn:hover {
+  border-color: var(--priority-high);
+  color: var(--priority-high);
+  opacity: 1;
+}
+
+.status-message {
+  min-height: 20px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--grey-text);
+}
+
+.status-message[data-type="error"] {
+  padding: 10px 12px;
+  border: 1px solid var(--priority-high);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--priority-high) 10%, transparent);
+  color: var(--priority-high);
+}
+
+.status-message[data-type="success"] {
+  color: var(--done);
+}
+
+.status-message[data-type="loading"] {
+  font-style: italic;
+}
+
 @media (max-width: 1000px) {
   .page {
     padding: 0 24px;
   }
 
-  .add-task-form {
+  .add-task-form,
+  .toolbar {
     flex-wrap: wrap;
   }
 
@@ -563,6 +618,16 @@ input.invalid {
   .add-task-form button {
     width: 100%;
     height: 44px;
+  }
+
+  .toolbar-buttons {
+    width: 100%;
+  }
+
+  .toolbar-buttons button {
+    flex: 1;
+    height: 44px;
+    padding: 0 12px;
   }
 
   .card-actions .icon-btn {

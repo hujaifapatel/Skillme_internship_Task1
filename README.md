@@ -1,6 +1,6 @@
 # Kanso - Kanban Board
 
-My Kanban board for the SkillMe internship. Week 1 was the layout in HTML and CSS. In Week 2 I added JavaScript so you can add tasks, move them between columns, delete them and edit their titles.
+My Kanban board for the SkillMe internship. Week 1 was the layout in HTML and CSS. In Week 2 I added JavaScript so you can add tasks, move them between columns, delete them and edit their titles. In Week 3 the board remembers tasks after a refresh, can import sample tasks from an API and has a live search.
 
 **Live demo:** https://hujaifapatel.github.io/Skillme_internship_Task1/
 
@@ -58,6 +58,34 @@ Stretch goal: edit a task title by double-clicking it.
 - Titles are escaped before they go into the HTML, so typing `<b>` shows as text
 - Stretch goal: double-click a title to edit it. Enter or clicking away saves, Escape cancels
 - Due dates show "Due today", "Due tomorrow" or "Overdue" when it makes sense
+
+## Week 3 - Saving, importing and searching
+
+### What I had to do
+
+1. Write `saveTasks()` that stores the tasks array in localStorage and call it after every change
+2. On page load, read the saved tasks with `JSON.parse`, falling back to an empty array
+3. Add an "Import sample tasks" button that fetches `https://jsonplaceholder.typicode.com/todos?_limit=5`
+4. Turn each API item into my task shape (`completed: true` goes to Done, otherwise To Do)
+5. Show "Importing..." while loading and a friendly error if the request fails, using `try/catch`
+6. Add a search box that filters the visible cards by title as you type, without changing the saved data
+7. Test by refreshing, importing, and turning off Wi-Fi to check the error
+
+Stretch goal: a "Clear board" button and a dropdown to show only one priority.
+
+### What I did
+
+- `saveTasks()` saves `JSON.stringify(tasks)` under the key `kanso-tasks`. Every change (add, move, delete, edit, import, clear) goes through a small `update()` function that calls `saveTasks()` and then `render()`, so nothing can be forgotten
+- `loadTasks()` reads the key with `JSON.parse` inside `try/catch`. If nothing is saved, or the data is broken, or isn't an array, the board starts empty instead of crashing
+- The old hard-coded sample tasks are gone, so a first-time user sees an empty board with a hint to add a task or import samples
+- `importSampleTasks()` is an `async` function using `fetch` and `await`. It also checks `response.ok`, because `fetch` doesn't throw on a 404 or 500
+- Each API todo becomes `{ id, title, priority: "medium", status, tag: "Imported", due: "" }`
+- While loading, the button is disabled and says "Importing...". The `finally` block puts it back after both success and failure
+- If the import fails (e.g. Wi-Fi off) a red message explains what went wrong
+- Search uses `.toLowerCase().includes()` so it is not case-sensitive. It only changes what `render()` shows, never the `tasks` array. While searching, the column counts show "shown/total", e.g. `(1/3)`
+- If nothing matches, a "No tasks match your search" message appears. Clearing the search shows every card again
+- Stretch goal: "Clear board" deletes every task after a `confirm()`, and the "Show priority" dropdown shows only High, Medium or Low tasks. It works together with the search
+- You can see the saved data in DevTools under Application → Local Storage
 
 ## How to run
 
