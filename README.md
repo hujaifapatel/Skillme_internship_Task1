@@ -1,6 +1,6 @@
 # Kanso - Kanban Board
 
-My Kanban board for the SkillMe internship. Week 1 was the layout in HTML and CSS. In Week 2 I added JavaScript so you can add tasks, move them between columns, delete them and edit their titles.
+My Kanban board for the SkillMe internship. Week 1 was the layout in HTML and CSS. In Week 2 I added JavaScript so you can add tasks, move them between columns, delete them and edit their titles. In Week 3 the board remembers your tasks after a refresh, can import sample tasks from an API, and has search.
 
 **Live demo:** https://hujaifapatel.github.io/Skillme_internship_Task1/
 
@@ -58,6 +58,35 @@ Stretch goal: edit a task title by double-clicking it.
 - Titles are escaped before they go into the HTML, so typing `<b>` shows as text
 - Stretch goal: double-click a title to edit it. Enter or clicking away saves, Escape cancels
 - Due dates show "Due today", "Due tomorrow" or "Overdue" when it makes sense
+
+## Week 3 - Saving, importing and search
+
+### What I had to do
+
+1. Write `saveTasks()` to store the `tasks` array in `localStorage` and call it after every change
+2. On page load, read the saved tasks with `JSON.parse`, or start with an empty array
+3. Add an "Import sample tasks" button that fetches `https://jsonplaceholder.typicode.com/todos?_limit=5`
+4. Turn each API item into my task shape (`completed: true` goes to Done, the rest to To Do)
+5. Show "Importing..." while loading and a friendly error if it fails, using `try`/`catch`
+6. Add a search box that filters cards by title while typing, without changing the saved data
+7. Test by refreshing, importing and turning off Wi-Fi
+
+Stretch goal: a "Clear board" button and a dropdown to show only one priority.
+
+### What I did
+
+- `saveTasks()` runs `JSON.stringify(tasks)` and saves it under the key `kanso-tasks`. It is called after adding, moving, deleting, editing, importing and clearing
+- `loadTasks()` uses `JSON.parse` inside `try`/`catch`. If nothing is saved, or the saved text is broken, the board just starts empty instead of crashing
+- The import uses `fetch` with `async`/`await`. The button changes to "Importing..." and is disabled so you can't click it twice
+- `fetch` doesn't throw on a 404 or 500, so I also check `response.ok` and throw my own error
+- If the import fails (no Wi-Fi or a server error) a red message says "Could not import sample tasks. Check your internet connection and try again." The `finally` block always resets the button
+- Imported tasks get an "Imported" tag and Medium priority, because the API doesn't have priorities
+- Search uses `.toLowerCase().includes()` so it isn't case-sensitive. It only changes what `render()` shows - the `tasks` array and `localStorage` stay the same
+- While searching, the column counts show things like `(1 of 3)` and an empty column says "No matching tasks"
+- Stretch goal: "Clear board" asks with `confirm()` first, and a "Show priority" dropdown shows only High, Medium or Low tasks. It works together with search
+- First-time visitors with an empty board see a hint to add a task or import samples
+
+You can see the saved data in DevTools under Application > Local Storage.
 
 ## How to run
 

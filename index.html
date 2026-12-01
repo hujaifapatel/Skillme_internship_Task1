@@ -64,6 +64,25 @@
       </form>
       <p id="form-error" class="form-error" role="alert"></p>
 
+      <div class="toolbar">
+        <div class="field big">
+          <label for="search">Search</label>
+          <input type="search" id="search" placeholder="Search tasks by title" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="priority-filter">Show priority</label>
+          <select id="priority-filter">
+            <option value="all">All priorities</option>
+            <option value="high">High only</option>
+            <option value="medium">Medium only</option>
+            <option value="low">Low only</option>
+          </select>
+        </div>
+        <button type="button" id="import-btn">Import sample tasks</button>
+        <button type="button" id="clear-btn" class="secondary-btn">Clear board</button>
+      </div>
+      <p id="status-message" class="status-message" role="status"></p>
+
       <div class="board">
 
         <section class="column" data-status="todo">
@@ -87,7 +106,7 @@
       </div>
     </main>
 
-    <footer>Kanso · Week 2. Double-click a task title to edit it.</footer>
+    <footer>Kanso · Week 3. Your tasks are saved in this browser. Double-click a task title to edit it.</footer>
   </div>
 
   <script src="script.js"></script>

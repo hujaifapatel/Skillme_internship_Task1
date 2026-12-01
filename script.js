@@ -1,21 +1,45 @@
 // ---------------------------------------------------------------
-// Kanso - Week 2
+// Kanso - Week 3
 // The `tasks` array is the single source of truth.
-// We never edit cards directly: change the array, then call render().
+// We never edit cards directly: change the array, save it, then call render().
+// Week 3: tasks are saved in localStorage, sample tasks can be imported
+// from JSONPlaceholder, and the board can be searched and filtered.
 // ---------------------------------------------------------------
 
 // The order of the columns. Moving a task = changing its index here.
 const STATUSES = ["todo", "doing", "done"];
 
-let tasks = [
-  { id: 1, title: "Draw the three onboarding illustrations", priority: "high", status: "todo", tag: "Design", due: "2026-11-27" },
-  { id: 2, title: "Document the v2 API endpoints", priority: "medium", status: "todo", tag: "Docs", due: "2026-11-30" },
-  { id: 3, title: "Check colour contrast on every screen", priority: "low", status: "todo", tag: "Accessibility", due: "2026-12-02" },
-  { id: 4, title: "Build the mobile navigation menu", priority: "high", status: "doing", tag: "Frontend", due: "2026-11-24" },
-  { id: 5, title: "Run lint and tests on every pull request", priority: "medium", status: "doing", tag: "DevOps", due: "2026-11-28" },
-  { id: 6, title: "Wireframe the board in Figma", priority: "high", status: "done", tag: "UX", due: "2026-11-14" },
-  { id: 7, title: "Compare four existing Kanban tools", priority: "low", status: "done", tag: "Research", due: "2026-11-12" },
-];
+const STORAGE_KEY = "kanso-tasks";
+const SAMPLE_URL = "https://jsonplaceholder.typicode.com/todos?_limit=5";
+
+// ---------- Saving and loading (localStorage) ----------
+
+// localStorage can only hold strings, so the array is turned into JSON first
+function saveTasks() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  } catch (error) {
+    // e.g. storage is full or blocked in a private window
+    console.warn("Could not save tasks:", error);
+  }
+}
+
+// Read the saved tasks. If nothing is saved (first visit) or the saved
+// text is broken, start with an empty board instead of crashing.
+function loadTasks() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return [];
+
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.warn("Could not load saved tasks:", error);
+    return [];
+  }
+}
+
+let tasks = loadTasks();
 
 // Elements we use a lot
 const board = document.querySelector(".board");
@@ -24,6 +48,11 @@ const titleInput = document.getElementById("task-title");
 const priorityInput = document.getElementById("task-priority");
 const dateInput = document.getElementById("task-date");
 const formError = document.getElementById("form-error");
+const searchInput = document.getElementById("search");
+const priorityFilter = document.getElementById("priority-filter");
+const importBtn = document.getElementById("import-btn");
+const clearBtn = document.getElementById("clear-btn");
+const statusMessage = document.getElementById("status-message");
 
 // Which task (if any) is being edited right now
 let editingId = null;
@@ -92,23 +121,47 @@ function createCardHTML(task) {
     </div>`;
 }
 
+// Search and the priority filter only decide what is SHOWN.
+// They never change the tasks array or what is saved.
+function isVisible(task) {
+  const searchText = searchInput.value.trim().toLowerCase();
+  const priority = priorityFilter.value;
+
+  const matchesSearch = task.title.toLowerCase().includes(searchText);
+  const matchesPriority = priority === "all" || task.priority === priority;
+  return matchesSearch && matchesPriority;
+}
+
+function isFiltering() {
+  return searchInput.value.trim() !== "" || priorityFilter.value !== "all";
+}
+
 function render() {
   const counts = {};
+  const filtering = isFiltering();
 
   STATUSES.forEach((status) => {
     const column = board.querySelector(`.column[data-status="${status}"]`);
     const list = column.querySelector(".task-list");
     const columnTasks = tasks.filter((task) => task.status === status);
+    const visibleTasks = columnTasks.filter(isVisible);
 
     // 1. Clear the column, 2. add a card for every matching task
-    list.innerHTML = columnTasks.map(createCardHTML).join("");
+    list.innerHTML = visibleTasks.map(createCardHTML).join("");
 
     // 3. Update the count so it always matches the data
-    column.querySelector(".task-count").textContent = `(${columnTasks.length})`;
+    column.querySelector(".task-count").textContent = filtering
+      ? `(${visibleTasks.length} of ${columnTasks.length})`
+      : `(${columnTasks.length})`;
     counts[status] = columnTasks.length;
+
+    // Tell the user why a column looks empty
+    column.querySelector(".drop-area").textContent =
+      filtering && columnTasks.length > 0 && visibleTasks.length === 0 ? "No matching tasks" : "Drop tasks here";
   });
 
   renderSummary(counts);
+  clearBtn.disabled = tasks.length === 0;
 
   // If a title is being edited, put the cursor in the box
   const editInput = board.querySelector(".edit-input");
@@ -150,7 +203,9 @@ form.addEventListener("submit", (event) => {
     due: dateInput.value,
   });
 
+  saveTasks();
   form.reset();
+  showStatus("", "");
   render();
   titleInput.focus();
 });
@@ -180,6 +235,7 @@ board.addEventListener("click", (event) => {
     const newIndex = action === "left" ? index - 1 : index + 1;
     if (newIndex >= 0 && newIndex < STATUSES.length) {
       task.status = STATUSES[newIndex];
+      saveTasks();
       render();
     }
   }
@@ -187,6 +243,7 @@ board.addEventListener("click", (event) => {
   if (action === "delete") {
     if (confirm(`Delete "${task.title}"?`)) {
       tasks = tasks.filter((t) => t.id !== id);
+      saveTasks();
       render();
     }
   }
@@ -210,8 +267,9 @@ function finishEditing(save) {
   const newTitle = input ? input.value.trim() : "";
 
   // An empty title is not allowed, so we just keep the old one
-  if (save && task && newTitle !== "") {
+  if (save && task && newTitle !== "" && newTitle !== task.title) {
     task.title = newTitle;
+    saveTasks();
   }
 
   editingId = null;
@@ -229,5 +287,79 @@ board.addEventListener("focusout", (event) => {
   if (event.target.classList.contains("edit-input")) finishEditing(true);
 });
 
+// ---------- Importing sample tasks from an API ----------
+
+// Turn one JSONPlaceholder todo into the same shape as our own tasks
+function toTask(todo, index) {
+  return {
+    id: Date.now() + index, // + index so the 5 ids are all different
+    title: todo.title,
+    priority: "medium", // the API has no priority, so use a sensible default
+    status: todo.completed ? "done" : "todo",
+    tag: "Imported",
+    due: "",
+  };
+}
+
+function showStatus(text, type) {
+  statusMessage.textContent = text;
+  statusMessage.className = "status-message " + (type || "");
+}
+
+async function importSampleTasks() {
+  importBtn.disabled = true;
+  importBtn.textContent = "Importing...";
+  showStatus("Importing sample tasks...", "");
+
+  try {
+    const response = await fetch(SAMPLE_URL);
+
+    // fetch only fails on network errors, so check the HTTP status too
+    if (!response.ok) {
+      throw new Error("Server answered with status " + response.status);
+    }
+
+    const todos = await response.json();
+    const newTasks = todos.map(toTask);
+
+    tasks = tasks.concat(newTasks);
+    saveTasks();
+    render();
+    showStatus(`Imported ${newTasks.length} sample tasks.`, "success");
+  } catch (error) {
+    console.error("Import failed:", error);
+    showStatus("Could not import sample tasks. Check your internet connection and try again.", "error");
+  } finally {
+    // Always give the button back, whether it worked or not
+    importBtn.disabled = false;
+    importBtn.textContent = "Import sample tasks";
+  }
+}
+
+importBtn.addEventListener("click", importSampleTasks);
+
+// ---------- Search and priority filter ----------
+
+// "input" fires on every key press, so the board updates while typing
+searchInput.addEventListener("input", render);
+priorityFilter.addEventListener("change", render);
+
+// ---------- Stretch goal: clear the whole board ----------
+
+clearBtn.addEventListener("click", () => {
+  if (tasks.length === 0) return;
+  if (!confirm(`Delete all ${tasks.length} tasks? This cannot be undone.`)) return;
+
+  tasks = [];
+  saveTasks();
+  render();
+  showStatus("Board cleared.", "");
+});
+
 // Draw the board for the first time
 render();
+
+// A friendly hint for first-time visitors with an empty board
+if (tasks.length === 0) {
+  showStatus("Your board is empty. Add a task above or import some sample tasks.", "");
+}
