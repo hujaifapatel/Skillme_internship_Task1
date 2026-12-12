@@ -10,7 +10,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <input type="checkbox" id="dark-mode">
+  <!-- Visually hidden (not display:none) so it can still be reached with Tab -->
+  <input type="checkbox" id="dark-mode" class="visually-hidden">
+
+  <a href="#board" class="skip-link">Skip to board</a>
 
   <div class="page">
     <header class="topbar">
@@ -29,8 +32,15 @@
         </div>
 
         <div class="summary">
-          <p><b id="done-summary">0 of 0</b> tasks done</p>
-          <div class="summary-bar">
+          <p class="summary-head">
+            <span><b id="done-summary">0 of 0</b> tasks done</span>
+            <b id="done-percent" class="done-percent">0%</b>
+          </p>
+          <div id="done-progress" class="progress-track" role="progressbar"
+            aria-label="Tasks done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="progress-fill"></span>
+          </div>
+          <div class="summary-bar" aria-hidden="true">
             <span class="bar-todo"></span>
             <span class="bar-progress"></span>
             <span class="bar-done"></span>
@@ -83,30 +93,32 @@
       </div>
       <p id="status-message" class="status-message" role="status"></p>
 
-      <div class="board">
+      <p class="board-hint">Drag a card to another column, or use its &larr; &rarr; buttons (they work with the keyboard and on phones).</p>
 
-        <section class="column" data-status="todo">
-          <h2 class="column-title todo">To do <span class="task-count">(0)</span></h2>
+      <div class="board" id="board" tabindex="-1">
+
+        <section class="column" data-status="todo" aria-labelledby="col-todo">
+          <h2 class="column-title todo" id="col-todo">To do <span class="task-count">(0)</span></h2>
           <div class="task-list"></div>
-          <div class="drop-area">Drop tasks here</div>
+          <div class="drop-area" aria-hidden="true">Drop tasks here</div>
         </section>
 
-        <section class="column" data-status="doing">
-          <h2 class="column-title progress">In progress <span class="task-count">(0)</span></h2>
+        <section class="column" data-status="doing" aria-labelledby="col-doing">
+          <h2 class="column-title progress" id="col-doing">In progress <span class="task-count">(0)</span></h2>
           <div class="task-list"></div>
-          <div class="drop-area">Drop tasks here</div>
+          <div class="drop-area" aria-hidden="true">Drop tasks here</div>
         </section>
 
-        <section class="column" data-status="done">
-          <h2 class="column-title done">Done <span class="task-count">(0)</span></h2>
+        <section class="column" data-status="done" aria-labelledby="col-done">
+          <h2 class="column-title done" id="col-done">Done <span class="task-count">(0)</span></h2>
           <div class="task-list"></div>
-          <div class="drop-area">Drop tasks here</div>
+          <div class="drop-area" aria-hidden="true">Drop tasks here</div>
         </section>
 
       </div>
     </main>
 
-    <footer>Kanso · Week 3. Your tasks are saved in this browser. Double-click a task title to edit it.</footer>
+    <footer>Kanso · Week 4. Your tasks are saved in this browser. Double-click a task title to edit it.</footer>
   </div>
 
   <script src="script.js"></script>

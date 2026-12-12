@@ -1,13 +1,18 @@
 // ---------------------------------------------------------------
-// Kanso - Week 3
+// Kanso - Week 4
 // The `tasks` array is the single source of truth.
 // We never edit cards directly: change the array, save it, then call render().
 // Week 3: tasks are saved in localStorage, sample tasks can be imported
 // from JSONPlaceholder, and the board can be searched and filtered.
+// Week 4: cards can be dragged between columns with the mouse. The move
+// buttons stay so keyboard and phone users can still move tasks.
 // ---------------------------------------------------------------
 
 // The order of the columns. Moving a task = changing its index here.
 const STATUSES = ["todo", "doing", "done"];
+
+// Names shown to people (used in button labels and messages)
+const STATUS_NAMES = { todo: "To do", doing: "In progress", done: "Done" };
 
 const STORAGE_KEY = "kanso-tasks";
 const SAMPLE_URL = "https://jsonplaceholder.typicode.com/todos?_limit=5";
@@ -57,13 +62,21 @@ const statusMessage = document.getElementById("status-message");
 // Which task (if any) is being edited right now
 let editingId = null;
 
+// After a move with the keyboard, which button should get focus back
+// (render() rebuilds the cards, so the old button no longer exists)
+let focusAfterRender = null;
+
 // ---------- Helpers ----------
 
-// Stop user text from being read as HTML
+// Stop user text from being read as HTML.
+// Quotes are escaped too, because titles also go inside attributes.
 function escapeHTML(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function capitalize(word) {
@@ -81,11 +94,11 @@ function formatDue(task) {
 
   const pretty = due.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 
-  if (task.status === "done") return { text: "Due " + pretty, soon: false };
-  if (daysLeft < 0) return { text: "Overdue " + pretty, soon: true };
-  if (daysLeft === 0) return { text: "Due today", soon: true };
-  if (daysLeft === 1) return { text: "Due tomorrow", soon: true };
-  return { text: "Due " + pretty, soon: false };
+  if (task.status === "done") return { text: "Due " + pretty, soon: false, overdue: false };
+  if (daysLeft < 0) return { text: "Overdue " + pretty, soon: true, overdue: true };
+  if (daysLeft === 0) return { text: "Due today", soon: true, overdue: false };
+  if (daysLeft === 1) return { text: "Due tomorrow", soon: true, overdue: false };
+  return { text: "Due " + pretty, soon: false, overdue: false };
 }
 
 // ---------- Rendering ----------
@@ -93,15 +106,24 @@ function formatDue(task) {
 function createCardHTML(task) {
   const index = STATUSES.indexOf(task.status);
   const due = formatDue(task);
-  const finished = task.status === "done" ? " finished" : "";
+  const editing = task.id === editingId;
+  const safeTitle = escapeHTML(task.title);
 
-  const title =
-    task.id === editingId
-      ? `<input class="edit-input" type="text" value="${escapeHTML(task.title)}" maxlength="120" aria-label="Edit task title">`
-      : `<h3 class="task-title" title="Double-click to edit">${escapeHTML(task.title)}</h3>`;
+  let classes = "task-card";
+  if (task.status === "done") classes += " finished";
+  if (due.overdue) classes += " overdue"; // stretch goal: warning colour
 
+  const prev = STATUSES[index - 1];
+  const next = STATUSES[index + 1];
+
+  const title = editing
+    ? `<input class="edit-input" type="text" value="${safeTitle}" maxlength="120" aria-label="Edit task title">`
+    : `<h3 class="task-title" title="Double-click to edit">${safeTitle}</h3>`;
+
+  // The card is not draggable while its title is being edited,
+  // otherwise selecting text in the input would start a drag
   return `
-    <div class="task-card${finished}" data-id="${task.id}">
+    <article class="${classes}" data-id="${task.id}" draggable="${editing ? "false" : "true"}">
       <div class="card-top">
         <span class="priority priority-${task.priority}">${capitalize(task.priority)}</span>
         ${task.tag ? `<span class="tag">${escapeHTML(task.tag)}</span>` : ""}
@@ -111,14 +133,16 @@ function createCardHTML(task) {
         <span class="due-date${due.soon ? " soon" : ""}">${due.text}</span>
         <div class="card-actions">
           <button type="button" class="icon-btn" data-action="left" data-id="${task.id}"
-            aria-label="Move left" title="Move left" ${index === 0 ? "disabled" : ""}>&larr;</button>
+            aria-label="${prev ? `Move &quot;${safeTitle}&quot; to ${STATUS_NAMES[prev]}` : "Already in the first column"}"
+            title="${prev ? "Move to " + STATUS_NAMES[prev] : "Move left"}" ${prev ? "" : "disabled"}>&larr;</button>
           <button type="button" class="icon-btn" data-action="right" data-id="${task.id}"
-            aria-label="Move right" title="Move right" ${index === STATUSES.length - 1 ? "disabled" : ""}>&rarr;</button>
+            aria-label="${next ? `Move &quot;${safeTitle}&quot; to ${STATUS_NAMES[next]}` : "Already in the last column"}"
+            title="${next ? "Move to " + STATUS_NAMES[next] : "Move right"}" ${next ? "" : "disabled"}>&rarr;</button>
           <button type="button" class="icon-btn delete" data-action="delete" data-id="${task.id}"
-            aria-label="Delete task" title="Delete">&times;</button>
+            aria-label="Delete &quot;${safeTitle}&quot;" title="Delete">&times;</button>
         </div>
       </div>
-    </div>`;
+    </article>`;
 }
 
 // Search and the priority filter only decide what is SHOWN.
@@ -169,10 +193,35 @@ function render() {
     editInput.focus();
     editInput.select();
   }
+
+  restoreFocus();
+}
+
+// After a keyboard move the card is drawn again in its new column.
+// Put focus back on the same card so keyboard users don't lose their place.
+function restoreFocus() {
+  if (!focusAfterRender) return;
+  const { id, action } = focusAfterRender;
+  focusAfterRender = null;
+
+  const card = board.querySelector(`.task-card[data-id="${id}"]`);
+  if (!card) return;
+
+  // Prefer the same arrow; if it is now disabled (end of the board), use the other one
+  const same = card.querySelector(`[data-action="${action}"]`);
+  const other = card.querySelector(`[data-action="${action === "left" ? "right" : "left"}"]`);
+  (same && !same.disabled ? same : other).focus();
 }
 
 function renderSummary(counts) {
   document.getElementById("done-summary").textContent = `${counts.done} of ${tasks.length}`;
+
+  // Stretch goal: percentage of tasks in Done
+  const percent = tasks.length === 0 ? 0 : Math.round((counts.done / tasks.length) * 100);
+  const progress = document.getElementById("done-progress");
+  progress.setAttribute("aria-valuenow", percent);
+  progress.querySelector(".progress-fill").style.width = percent + "%";
+  document.getElementById("done-percent").textContent = percent + "%";
   document.getElementById("sum-todo").textContent = counts.todo;
   document.getElementById("sum-doing").textContent = counts.doing;
   document.getElementById("sum-done").textContent = counts.done;
@@ -234,9 +283,8 @@ board.addEventListener("click", (event) => {
     const index = STATUSES.indexOf(task.status);
     const newIndex = action === "left" ? index - 1 : index + 1;
     if (newIndex >= 0 && newIndex < STATUSES.length) {
-      task.status = STATUSES[newIndex];
-      saveTasks();
-      render();
+      focusAfterRender = { id, action };
+      moveTask(task, STATUSES[newIndex]);
     }
   }
 
@@ -247,6 +295,76 @@ board.addEventListener("click", (event) => {
       render();
     }
   }
+});
+
+// Both the arrow buttons and drag-and-drop use this, so they behave the same
+function moveTask(task, newStatus) {
+  if (!STATUSES.includes(newStatus) || task.status === newStatus) return;
+
+  task.status = newStatus;
+  saveTasks();
+  render();
+  // role="status" reads this out for screen reader users
+  showStatus(`Moved "${task.title}" to ${STATUS_NAMES[newStatus]}.`, "");
+}
+
+// ---------- Week 4: drag and drop ----------
+
+// 1. Start dragging a card: remember its id in dataTransfer
+board.addEventListener("dragstart", (event) => {
+  const card = event.target.closest(".task-card");
+  if (!card) return;
+
+  event.dataTransfer.setData("text/plain", card.dataset.id);
+  event.dataTransfer.effectAllowed = "move";
+  card.classList.add("dragging");
+});
+
+// Whatever happens (dropped or cancelled with Escape), clean up
+board.addEventListener("dragend", (event) => {
+  const card = event.target.closest(".task-card");
+  if (card) card.classList.remove("dragging");
+  clearHighlights();
+});
+
+function clearHighlights() {
+  board.querySelectorAll(".column.drag-over").forEach((column) => column.classList.remove("drag-over"));
+}
+
+// 2. Dragging over a column: preventDefault() allows dropping there
+board.addEventListener("dragover", (event) => {
+  const column = event.target.closest(".column");
+  if (!column) return;
+
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+
+  if (!column.classList.contains("drag-over")) {
+    clearHighlights();
+    column.classList.add("drag-over");
+  }
+});
+
+// dragleave also fires when moving onto a card inside the same column,
+// so only remove the highlight when the pointer really left the column
+board.addEventListener("dragleave", (event) => {
+  const column = event.target.closest(".column");
+  if (column && !column.contains(event.relatedTarget)) {
+    column.classList.remove("drag-over");
+  }
+});
+
+// 3. Drop: read the id, change the task's status, save and render
+board.addEventListener("drop", (event) => {
+  const column = event.target.closest(".column");
+  if (!column) return;
+
+  event.preventDefault();
+  clearHighlights();
+
+  const id = Number(event.dataTransfer.getData("text/plain"));
+  const task = tasks.find((t) => t.id === id);
+  if (task) moveTask(task, column.dataset.status);
 });
 
 // ---------- Stretch goal: double-click a title to edit it ----------

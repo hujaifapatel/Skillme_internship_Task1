@@ -49,8 +49,16 @@ body {
   color: var(--text);
 }
 
-#dark-mode {
-  display: none;
+/* Hidden from view but still reachable with Tab and by screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .page {
@@ -580,6 +588,150 @@ button:disabled {
   margin-top: 12px;
 }
 
+/* ---------- Week 4: drag and drop, focus styles, stretch goals ---------- */
+
+.board-hint {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--light-text);
+}
+
+/* The card being dragged fades so you can see where it came from */
+.task-card.dragging {
+  opacity: 0.4;
+  transform: none;
+  box-shadow: none;
+}
+
+.task-card:active {
+  cursor: grabbing;
+}
+
+/* The column under the dragged card is highlighted */
+.column {
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.column.drag-over {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 10%, var(--column-bg));
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.column.drag-over .drop-area {
+  border: 2px dashed var(--green);
+  color: var(--green);
+  font-weight: 500;
+}
+
+/* Clear focus styles for keyboard users (only show for keyboard, not mouse clicks) */
+:focus-visible {
+  outline: 3px solid var(--apricot);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+.card-actions .icon-btn:focus-visible {
+  outline: 3px solid var(--apricot);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 25%, transparent);
+}
+
+/* The card lifts when anything inside it has keyboard focus, like on hover */
+.task-card:focus-within {
+  border-color: var(--green);
+}
+
+/* Dark mode toggle: the real checkbox is hidden, so show focus on its label */
+#dark-mode:focus-visible ~ .page .theme-btn {
+  outline: 3px solid var(--apricot);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 10;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--green);
+  color: white;
+  font-size: 14px;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+.board:focus {
+  outline: none;
+}
+
+/* Stretch goal: cards whose due date has passed */
+.task-card.overdue {
+  border-color: var(--priority-high);
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--priority-high) 7%, var(--white));
+}
+
+.task-card.overdue .due-date::before {
+  content: "⚠ ";
+}
+
+/* Stretch goal: progress bar showing % of tasks in Done */
+.summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.done-percent {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 18px;
+  color: var(--done) !important;
+}
+
+.progress-track {
+  height: 10px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--column-bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--done);
+  transition: width 0.3s;
+}
+
+.summary-bar {
+  height: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+
+  .task-card:hover {
+    transform: none;
+  }
+}
+
 @media (max-width: 1000px) {
   .page {
     padding: 0 24px;
@@ -642,5 +794,44 @@ button:disabled {
 
   .column {
     min-height: 160px;
+  }
+
+  /* Native drag and drop doesn't work on most phones, so the buttons are the
+     way to move tasks there. Make them big enough to tap easily. */
+  .card-actions .icon-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .card-bottom {
+    flex-wrap: wrap;
+  }
+
+  .task-card {
+    cursor: default;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    gap: 12px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .summary-list {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .field {
+    flex: 100%;
+  }
+
+  .add-task-form {
+    padding: 12px;
   }
 }
